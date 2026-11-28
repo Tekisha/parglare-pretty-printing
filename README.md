@@ -146,6 +146,18 @@ still be unique across the whole file.
 Comments start with `//` and run to the end of the line. A `//` inside a
 string literal is part of the string.
 
+### Contexts
+
+`format(path, context)` asks for the rule written for that context. A
+contextual rule is declared with `in`:
+
+    rule Decl, FuncCall in statement = format(node) ++ ";";
+
+This is the same as writing `rule statement_Decl, statement_FuncCall = ...`;
+both forms are accepted. `Formatter.check()` reports contexts that are
+used but have no rules, and contexts that are declared but never used,
+which catches misspelled context names.
+
 
 ### Document expressions
 

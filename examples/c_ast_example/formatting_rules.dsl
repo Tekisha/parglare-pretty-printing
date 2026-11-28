@@ -74,7 +74,7 @@ rule Compound =
     line() ++
     "}";
 
-rule branch_Compound =
+rule Compound in branch =
     " " ++ format(node);
 
 rule Return =
@@ -109,7 +109,7 @@ rule BinaryOp =
 rule Assignment =
     "(" ++ format(node, bare) ++ ")";
 
-rule bare_Assignment =
+rule Assignment in bare =
     format(node.lvalue) ++
     " " ++
     node.op ++
@@ -134,7 +134,7 @@ rule ExprList =
         )
     );
 
-rule bare_BinaryOp =
+rule BinaryOp in bare =
     group(
         format(node.left) ++
         " " ++
@@ -156,16 +156,16 @@ rule If =
         format(node.iffalse, else_branch)
     );
 
-rule else_branch_If =
+rule If in else_branch =
     " " ++ format(node);
 
-rule else_branch_default =
+rule default in else_branch =
     format(node, branch);
 
-rule before_else_Compound =
+rule Compound in before_else =
     " else";
 
-rule before_else_default =
+rule default in before_else =
     line() ++ "else";
 
 rule While =
@@ -174,7 +174,7 @@ rule While =
     ")" ++
     format(node.stmt, branch);
 
-rule bare_UnaryOp =
+rule UnaryOp in bare =
     when(
         node.op, "p++",
         format(node.expr) ++ "++",
@@ -205,11 +205,11 @@ rule For =
     ")" ++
     format(node.stmt, branch);
 
-rule branch_default =
+rule default in branch =
     nest(4, line() ++ format(node, statement));
 
-rule statement_Decl, statement_FuncCall =
+rule Decl, FuncCall in statement =
     format(node) ++ ";";
 
-rule statement_Assignment, statement_UnaryOp =
+rule Assignment, UnaryOp in statement =
     format(node, bare) ++ ";";
