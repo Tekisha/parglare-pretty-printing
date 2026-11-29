@@ -53,7 +53,7 @@ with Parglare's semantic action
 
 ```bash
 # From a release tag
-pip install "parglare-formatter @ git+[https://github.com/Tekisha/parglare-pretty-printing.git@v0.1.0](https://github.com/Tekisha/parglare-pretty-printing.git@v0.1.0)"
+pip install "parglare-formatter @ git+https://github.com/Tekisha/parglare-pretty-printing.git@v0.1.0"
 
 # From a clone, for development (also installs pytest and pycparser)
 python -m pip install -e ".[test]"
