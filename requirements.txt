@@ -1,0 +1,9 @@
+click==8.5.1
+iniconfig==2.3.1
+packaging==26.4
+parglare==0.22.0
+-e git+ssh://git@github.com/Tekisha/parglare-pretty-printing.git@a9c19e0174a32faa601001c4f02ffbc7169b01aa#egg=parglare_formatter
+pluggy==1.7.0
+pycparser==3.12
+Pygments==2.21.0
+pytest==9.2.0
