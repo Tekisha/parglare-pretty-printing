@@ -23,16 +23,22 @@ DocTerm (e.g., list(node.stmts, item) without format() wrapper). Both
 cases compile to the same: recursive format_node(item_value) call.
 """
 import json
-from typing import Any, Callable, Dict
+from typing import Any, Dict, Optional, Protocol
 
 from ..document_model import Doc, text, line, softline, concat, nest, group, align, empty, concat_all
 from .ast import (
     AttrPath, DocConcat, DocText, DocLine, DocSoftline, DocNest, DocGroup,
-    DocAlign, DocFormat, DocList, DocItem, DocAttrRef, DocLower, DocUpper, DocJsonEscaped,
+    DocAlign, DocFormat, DocList, DocItem, DocAttrRef, DocLower, DocUpper, DocJsonEscaped, DocOptional, DocWhen,
 )
 
-# Callback signature: (node: Any) -> Doc
-FormatCallback = Callable[[Any], Doc]
+class FormatCallback(Protocol):
+    def __call__(
+        self,
+        node: Any,
+        *,
+        context: Optional[str] = None,
+    ) -> Doc:
+        ...
 
 ITEM_KEY = "item"
 
@@ -70,6 +76,22 @@ def _resolve_attr_path(path: AttrPath, bindings: Dict[str, Any]) -> Any:
                 f"(full path: {str(path)!r})"
             )
         value = getattr(value, attr)
+    return value
+
+def _resolve_text_value(path: AttrPath, bindings: Dict[str, Any]) -> Any:
+    """Resolve an attribute that will be inserted as text.
+
+    None is rejected instead of being printed as the text "None"; use
+    optional(path, ...) for attributes that may be absent.
+    """
+    value = _resolve_attr_path(path, bindings)
+
+    if value is None:
+        raise CompileError(
+            f"Value at {str(path)!r} is None and cannot be inserted as "
+            f"text; guard it with optional({path}, ...) if it may be absent"
+        )
+
     return value
 
 def _escape_json_string(value: str) -> str:
@@ -132,9 +154,29 @@ def compile_doc_expr(
         inner = compile_doc_expr(expr.body, bindings, format_node, list_separators)
         return align(inner)
 
+    elif isinstance(expr, DocOptional):
+        value = _resolve_attr_path(expr.path, bindings)
+
+        if value is None:
+            return empty()
+
+        return compile_doc_expr(
+            expr.body,
+            bindings,
+            format_node,
+            list_separators,
+        )
+
     elif isinstance(expr, DocFormat):
         target_node = _resolve_attr_path(expr.path, bindings)
-        return format_node(target_node)
+
+        if expr.context is None:
+            return format_node(target_node)
+
+        return format_node(
+            target_node,
+            context=expr.context,
+        )
 
     elif isinstance(expr, DocList):
         collection = _resolve_attr_path(expr.path, bindings)
@@ -177,21 +219,36 @@ def compile_doc_expr(
             )
         return format_node(bindings[ITEM_KEY])
 
-    elif isinstance(expr, DocLower):
+    elif isinstance(expr, DocWhen):
         value = _resolve_attr_path(expr.path, bindings)
+
+        if isinstance(value, str) and value == expr.value:
+            return compile_doc_expr(
+                expr.then, bindings, format_node, list_separators
+            )
+
+        if expr.otherwise is not None:
+            return compile_doc_expr(
+                expr.otherwise, bindings, format_node, list_separators
+            )
+
+        return empty()
+
+    elif isinstance(expr, DocLower):
+        value = _resolve_text_value(expr.path, bindings)
         return text(str(value).lower())
 
     elif isinstance(expr, DocUpper):
-        value = _resolve_attr_path(expr.path, bindings)
+        value = _resolve_text_value(expr.path, bindings)
         return text(str(value).upper())
 
     elif isinstance(expr, DocJsonEscaped):
-        value = _resolve_attr_path(expr.path, bindings)
+        value = _resolve_text_value(expr.path, bindings)
         s = _escape_json_string(str(value))
         return text(s)
 
     elif isinstance(expr, DocAttrRef):
-        value = _resolve_attr_path(expr.path, bindings)
+        value = _resolve_text_value(expr.path, bindings)
         return text(str(value))
 
     else:

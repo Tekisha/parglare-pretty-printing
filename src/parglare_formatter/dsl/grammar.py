@@ -35,7 +35,13 @@ Notes on grammar structure (see the project's introductory chapter):
 DSL_GRAMMAR = r"""
 RuleFile: RuleDecl+ ;
 
-RuleDecl: "rule" name=Ident "=" body=DocExpr ";" ;
+RuleDecl: "rule" RuleNames RuleContext? "=" DocExpr ";" ;
+
+RuleContext: "in" Ident ;
+
+RuleNames: RuleNames "," Ident
+         | Ident
+         ;
 
 DocExpr: left=DocExpr "++" right=DocTerm
        | DocTerm
@@ -53,6 +59,11 @@ DocTerm: "text" "(" StringLiteral ")"
        | "lower" "(" AttrPath ")"
        | "upper" "(" AttrPath ")"
        | "escaped" "(" AttrPath ")"
+       | "optional" "(" AttrPath "," DocExpr ")"
+       | "format" "(" AttrPath "," Ident ")"
+       | "when" "(" AttrPath "," StringLiteral "," DocExpr ")"
+       | "when" "(" AttrPath "," StringLiteral "," DocExpr "," DocExpr ")"
+       | StringLiteral
        | AttrPath
        ;
 
@@ -60,8 +71,13 @@ ListSeparator: "," separator=DocExpr ;
 
 AttrPath: Ident (Dot Ident)* ;
 
+LAYOUT: LayoutItem | LAYOUT LayoutItem | EMPTY ;
+LayoutItem: WS | Comment ;
+
 terminals
 
+WS: /\s+/ ;
+Comment: /\/\/.*/ ;
 Dot: "." ;
 Ident: /[a-zA-Z_][a-zA-Z0-9_]*/ ;
 StringLiteral: /"(\\.|[^"\\])*"/ ;
