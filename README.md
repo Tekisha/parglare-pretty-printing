@@ -4,6 +4,28 @@ Declarative pretty-printing pipeline for Parglare based  parsers.
 Format arbitrary ASTs into well indented, width-aware text 
 using a domain-specific formatting language and a document-algebra layout engine.
 
+## Contents
+
+- [Overview](#overview)
+- [Goals](#goals)
+- [Installation](#installation)
+- [High-Level Pipeline](#high-level-pipeline)
+- [Core Components](#core-components)
+- [DSL Reference](#dsl-reference)
+  - [Contexts](#contexts)
+  - [Document expressions](#document-expressions)
+  - [Semantics worth knowing](#semantics-worth-knowing)
+- [Command line usage](#command-line-usage)
+- [Example languages](#example-languages)
+- [Tests and how to run](#tests-and-how-to-run)
+- [Limitations](#limitations)
+- [Possible Extensions](#possible-extensions)
+
+**Quick links:** [use it from Python](#core-components) ·
+[use it from the terminal](#command-line-usage) ·
+[write formatting rules](#dsl-reference) ·
+[see working examples](#example-languages)
+
 ## Overview
 
 This project turns Abstract Syntax Trees (ASTs) produced by Parglare into formatted
@@ -15,8 +37,8 @@ target line width.
 The system builds on:
 - **Parglare**: LR/GLR parsing library used to define grammars and construct language-specific
 ASTs.
-- **Document algebra**: Hughes/Wadler/Leijen-style combinators (group, next, softline, align, etc.) 
-for smart line breaking and identation.
+- **Document algebra**: Hughes/Wadler/Leijen-style combinators (group, nest, softline, align, etc.) 
+for smart line breaking and indentation.
 
 ## Goals
 
@@ -26,6 +48,19 @@ formatting rules live in a separate .dsl file
 providing a DSL rules file for its node types.
 - **Demonstrate document algebra in Python**: Provide a reusable layout engine integrated
 with Parglare's semantic action
+
+## Installation
+
+```bash
+# From a release tag
+pip install "parglare-formatter @ git+[https://github.com/Tekisha/parglare-pretty-printing.git@v0.1.0](https://github.com/Tekisha/parglare-pretty-printing.git@v0.1.0)"
+
+# From a clone, for development (also installs pytest and pycparser)
+python -m pip install -e ".[test]"
+```
+
+After installation the `parglare-formatter` command is available, as well
+as `python -m parglare_formatter`.
 
 ## High-Level Pipeline
 
@@ -40,11 +75,11 @@ Conceptually, the pipeline has two tracks that meet in the formatter:
    - The DSL parser builds a DSL AST of document expressions (`DocConcat`,
      `DocText`, `DocGroup`, `DocList`, `DocOptional`, `DocWhen`, etc.).
 
-These two track converge in the Doc Compiler and layout engine:
+These two tracks converge in the Doc Compiler and layout engine:
 - The compiler takes a formatting rule (a DocExpr) and a concrete AST node
 ({"node": <Ast instance>} bindings).
 - It resolves attribute paths, recursively formats child nodes and produces a Doc tree in the document algebra.
-- THe layout engine renders the Doc tree to text for a given width, choosing flat vs broken layout for group and softline.
+- The layout engine renders the Doc tree to text for a given width, choosing flat vs broken layout for group and softline.
 
 ![High level pipeline](assets/pretty%20printer.png)
 
@@ -81,12 +116,9 @@ Located under `src/parglare_formatter/`:
 `DocGroup`, `DocAlign`, `DocFormat`, `DocList`, `DocItem`, `DocAttrRef`, `DocOptional`, `DocWhen`.
   - Transform nodes: `DocLower`, `DocUpper`, `DocJsonEscaped` (JSON style string escaping) 
   - Rule nodes: `RuleDecl`, `RuleFile`
-- `dsl/parser.py`L Parglare based DSL parser:
+- `dsl/parser.py`: Parglare based DSL parser:
   - Semantic actions map grammar productions to `ast` classes
   - Public entrypoint: `parse_dsl(source: str) -> RuleFile`
-- `compiler.py`: `compile_doc_expr(expr, bindings, format_node,
-  list_separators)` evaluates a `DocExpr` over concrete AST nodes and
-  returns a `Doc`. Evaluation errors raise `CompileError`.
 
 **DSL compiler (`/dsl/compiler.py`)**:
 - Compiles DSL document expressions (`DocExpr`) into concrete Doc trees
@@ -120,6 +152,13 @@ without outer quotes).
   - Errors are reported as `FormatterError`.
   - A one-call helper is also available:
     `format_ast(node, dsl_source, width=80)`.
+  
+**Command line interface (`cli.py`, `__main__.py`)**
+- `python -m parglare_formatter` (or the `parglare-formatter` command after
+  installation) formats a file using a parser function and a rules file.
+- The CLI is language-independent: it contains no built-in languages or
+  presets, so it works the same way for an installed release as for a
+  source checkout. See [Command line usage](#command-line-usage).
 
 ## DSL Reference
 
@@ -212,6 +251,92 @@ which catches misspelled context names.
   names the attribute; guard attributes that may be absent with
   `optional(...)`.
 
+## Command line usage
+
+```bash
+parglare-formatter FILE --parser MODULE:FUNC --rules RULES.dsl [options]
+# or
+python -m parglare_formatter FILE --parser MODULE:FUNC --rules RULES.dsl [options]
+
+python -m parglare_formatter --help
+```
+
+The formatter knows nothing about the language it formats, so a file and two options are always required::
+
+| Option | Meaning |
+|---|---|
+| `FILE` | Source file to format. Use `-` to read from stdin. |
+| `--parser MODULE:FUNC` | A function `str -> AST`, given as `package.module:function`. |
+| `--rules PATH` | Path to the `.dsl` formatting rules file. |
+
+Optional:
+
+| Option | Meaning |
+|---|---|
+| `--grammar MODULE:NAME` | A Parglare `Grammar`, a parser with a `.grammar` attribute, or a callable returning either. Enables list separators taken from the grammar. |
+| `--width N` | Target line width (default 80). |
+| `-w`, `--write` | Overwrite `FILE` with the formatted text. Cannot be combined with stdin. |
+| `--check` | Print nothing to stdout. Exit with code 1 if FILE is not already formatted. |
+
+`--write` and `--check` are mutually exclusive. Without either, the
+result is printed to stdout.
+
+Exit codes: `0` success (or already formatted with `--check`), `1` the
+file would be reformatted (`--check`), `2` an error such as a missing
+file, a syntax error or a missing rule. Errors are printed as
+`error: ...` on stderr.
+
+The `--parser` module is imported from the current directory as well as
+from the installed packages, so the command works for your own project
+without installing it. The function must accept the source text and
+return the AST root, for example:
+
+```python
+# my_lang/parse.py
+def parse(source: str):
+    return build_parser().parse(source)
+```
+
+### Examples
+
+Run from the repository root:
+
+```bash
+# Calculator: print the formatted result
+python -m parglare_formatter program.calc \
+    --parser examples.calc_example.calc_parser:parse_calc \
+    --rules examples/calc_example/formatting_rules.dsl
+
+# C: narrower width, overwrite the file
+python -m parglare_formatter program.c --width 60 --write \
+    --parser examples.c_ast_example.c_parse:parse_c \
+    --rules examples/c_ast_example/formatting_rules.dsl
+
+# JSON: separators taken from the grammar
+python -m parglare_formatter data.json \
+    --parser examples.json_example.json_lang_parser:parse_json \
+    --grammar examples.json_example.json_lang_parser:build_parser \
+    --rules examples/json_example/formatting_rules.dsl
+
+# CI: fail if the file is not formatted
+python -m parglare_formatter program.c --check \
+    --parser examples.c_ast_example.c_parse:parse_c \
+    --rules examples/c_ast_example/formatting_rules.dsl
+
+# stdin
+echo "1+2" | python -m parglare_formatter - \
+    --parser examples.calc_example.calc_parser:parse_calc \
+    --rules examples/calc_example/formatting_rules.dsl
+```
+
+The `examples` package is part of the repository, not of the installed
+distribution. With an installed release, point `--parser` and `--rules` at
+your own parser function and rules file.
+
+For C input, note that `pycparser` expects preprocessed code and does not
+keep comments. Remove `#include` lines and comments before formatting, or
+run the C preprocessor first.
+
 ## Example languages
 
 Located under `examples/`:
@@ -249,14 +374,14 @@ Conventions of the C rules:
   indented line.
 
 **JSON example (`json_example/`)**
-- `json_lang_grammar.dsl`: Parlgare grammar for a JSON subset (objects, arrays, strings, numbers, 
+- `json_lang_grammar.dsl`: Parglare grammar for a JSON subset (objects, arrays, strings, numbers, 
 booleans, null)
 - `json_lang_ast.py`: AST classes
   - `Json`, `JsonObject`, `JsonArray`, `JsonString`, `JsonNumber`, `JsonBool`,
 `JsonNull`, `JsonMember`
   - `JsonString` can decode JSON string literals to Python strings.
   - `JsonNumber` may normalize numeric representations
-- `json_lang_parser.py`: Constructs the Parlgare parser and AST via semantic actions.
+- `json_lang_parser.py`: Constructs the Parglare parser and AST via semantic actions.
 - `formatting_rules.dsl`: formatting rules, e.g:
 ```text
 rule JsonObject =
@@ -272,7 +397,7 @@ rule JsonObject =
 - `calc_ast.py`: AST classes
   - `Calc`, `ExprLine`, `BinaryOp`, `Number`, optionally `Paren` to preserve parentheses
 - `calc_parser.py`: Parglare parser building the AST
-- `formatting_rules.py`: formatting rules such as:
+- `formatting_rules.dsl`: formatting rules such as:
 ```text
 rule BinaryOp = 
     format(node.left) ++ 
@@ -281,7 +406,7 @@ rule BinaryOp =
 ```
 - `test_code.py`: Demo script
 
-**Tests and how to run**
+## Tests and how to run
 From the project root:
 ```bash
 # Install in editable mode, with the test dependencies
@@ -331,6 +456,11 @@ supported subset. They do not prove correctness for all of C.
   ternary and cast expressions, initializer lists, qualifiers and storage
   classes (`const`, `static`, ...), several declarations in one `for` init,
   and `sizeof(type)`.
+- The command line interface formats one file per call and has no
+  built-in language support. The parser function and rules file are
+  always supplied by the user.
+- C input must already be preprocessed and free of comments (see
+  [Command line usage](#command-line-usage)).
 
 ## Possible Extensions
 
