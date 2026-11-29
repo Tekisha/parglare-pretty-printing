@@ -22,6 +22,12 @@ test = [
     "pycparser>=3.0",
 ]
 
+[project.scripts]
+parglare-formatter = "parglare_formatter.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Tekisha/parglare-pretty-printing"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["parglare_formatter*"]
