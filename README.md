@@ -16,6 +16,7 @@ using a domain-specific formatting language and a document-algebra layout engine
   - [Document expressions](#document-expressions)
   - [Semantics worth knowing](#semantics-worth-knowing)
 - [Command line usage](#command-line-usage)
+- [Editor integration](#editor-integration)
 - [Example languages](#example-languages)
 - [Tests and how to run](#tests-and-how-to-run)
 - [Limitations](#limitations)
@@ -25,6 +26,8 @@ using a domain-specific formatting language and a document-algebra layout engine
 [use it from the terminal](#command-line-usage) ·
 [write formatting rules](#dsl-reference) ·
 [see working examples](#example-languages)
+
+![Format on save in VS Code](assets/example.gif)
 
 ## Overview
 
@@ -82,6 +85,12 @@ These two tracks converge in the Doc Compiler and layout engine:
 - The layout engine renders the Doc tree to text for a given width, choosing flat vs broken layout for group and softline.
 
 ![High level pipeline](assets/pretty%20printer.png)
+
+### Before and after
+
+[`before.c`](program.c) is written compactly.
+[`after.c`](program-formatted.c) is the output of the
+formatter.
 
 ## Core Components
 
@@ -336,6 +345,13 @@ your own parser function and rules file.
 For C input, note that `pycparser` expects preprocessed code and does not
 keep comments. Remove `#include` lines and comments before formatting, or
 run the C preprocessor first.
+
+## Editor integration
+
+The command line interface reads stdin and writes stdout, so it can be used
+as an external formatter, including format on save. See
+[docs/editor-integration.md](docs/editor-integration.md) for a step-by-step
+VS Code setup (tested with the C example).
 
 ## Example languages
 
