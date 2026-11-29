@@ -84,6 +84,30 @@ CALC_CASES = [
     "1 - (2 - 3)\n",
     "((1))\n",
     "1 + 2 + 3 + 4\n",
+    # multi-line expression
+    "1 +\n2\n",
+    # strings
+    '"hello"\n',
+    '"a" + "b"\n',
+    '"say \\"hi\\" \\\\ \\n"\n',
+    '"// not a comment"\n',
+    # comments
+    "1 + 2 // trailing\n",
+    "// leading\n1 + 2\n",
+    "1 + 2\n// between\n3 * 4\n",
+    '1 + 2 // first\n"x" // second\n',
+    "// only a comment\n",
+    "//no space\n1 //tight\n",
+    "1 / 2 // division, then a comment\n",
+    "1 // 2\n",
+    "1 +\n2 // after a multi-line expression\n",
+    # blank lines
+    "\n1\n\n\n2\n",
+    "1\n   \n2\n",
+    '"a // b" + "c"\n',
+    '"a // b" // real comment\n',
+    '"say \\"hi\\" // x" * 2 // end\n',
+    '"" + ""\n',
 ]
 
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 from parglare import Grammar, Parser
 
-from .calc_ast import Number, BinaryOp, ExprLine, Calc, Paren
+from .calc_ast import Number, BinaryOp, ExprLine, Calc, Paren, String, CommentLine
 
 
 def _load_grammar_source() -> str:
@@ -12,21 +12,26 @@ def _load_grammar_source() -> str:
 
 GRAMMAR_SOURCE = _load_grammar_source()
 
+def _normalize_comment(raw: str) -> str:
+    body = raw[2:].strip()
+    return "// " + body if body else "//"
+
+
+def _pass(ctx, nodes):
+    return nodes[0]
+
 actions = {
     "Number": lambda ctx, value: Number(value),
+    "String": lambda ctx, value: String(value[1:-1]),
 
     "Expr": [
-        # Expr: left=Expr op=("+" | "-") right=Term {left}
         lambda ctx, nodes, left, op, right: BinaryOp(left, op, right),
-        # Expr: Term
-        lambda ctx, nodes: nodes[0],
+        _pass,
     ],
 
     "Term": [
-        # Term: left=Term op=("*" | "/") right=Factor {left}
         lambda ctx, nodes, left, op, right: BinaryOp(left, op, right),
-        # Term: Factor
-        lambda ctx, nodes: nodes[0],
+        _pass,
     ],
 
     "Factor": [
@@ -34,11 +39,21 @@ actions = {
         lambda ctx, nodes, expr: Paren(expr),
         # Factor: number=Number
         lambda ctx, nodes, number: number,
+        # Factor: string=String
+        lambda ctx, nodes, string: string,
     ],
 
-    "ExprLine": lambda ctx, nodes, expr: ExprLine(expr),
+    "Line": [_pass, _pass],
 
-    "Calc": lambda ctx, nodes, expressions: Calc(expressions),
+    "ExprLine": lambda ctx, nodes, expr, comment: ExprLine(
+        expr, _normalize_comment(comment) if comment else None
+    ),
+
+    "CommentLine": lambda ctx, nodes, comment: CommentLine(
+        _normalize_comment(comment)
+    ),
+
+    "Calc": lambda ctx, nodes, lines: Calc(lines),
 }
 
 

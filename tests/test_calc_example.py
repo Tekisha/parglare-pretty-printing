@@ -19,7 +19,7 @@ class TestCalcFormatterSuite:
         source = "1 + 2 * 3\n10 - 5\n"
         ast = parse_calc(source)
         result = self.formatter.format(ast, width=80)
-        assert result == "1 + 2 * 3\n\n10 - 5\n"
+        assert result == "1 + 2 * 3\n10 - 5\n"
 
     def test_operator_precedence_and_parens(self):
         source = "1 + 2 * 3\n(1 + 2) * 3\n"
